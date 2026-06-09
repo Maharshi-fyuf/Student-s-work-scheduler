@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+token.json
+credentials.json
+student_chief_of_staff.db
+.streamlit/secrets.toml
