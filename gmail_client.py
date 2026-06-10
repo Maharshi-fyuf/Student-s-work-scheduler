@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import base64
+from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from pathlib import Path
 
@@ -35,15 +36,23 @@ def get_gmail_service(credentials_path: Path, token_path: Path):
     return build("gmail", "v1", credentials=creds)
 
 
-def fetch_unread_emails(service, max_results: int = 10) -> list[EmailMessage]:
+def fetch_unread_emails(
+    service, max_results: int = 10, newer_than: str | None = None
+) -> list[EmailMessage]:
+    query = "is:unread"
+    if newer_than:
+        query = f"{query} after:{_gmail_after_date(newer_than)}"
     response = (
         service.users()
         .messages()
-        .list(userId="me", labelIds=["UNREAD"], maxResults=max_results)
+        .list(userId="me", labelIds=["UNREAD"], q=query, maxResults=max_results)
         .execute()
     )
     messages = response.get("messages", [])
-    return [get_email(service, message["id"]) for message in messages]
+    emails = [get_email(service, message["id"]) for message in messages]
+    if newer_than:
+        emails = [email for email in emails if _is_newer(email.received_at, newer_than)]
+    return emails[:max_results]
 
 
 def mark_as_read(service, message_id: str) -> None:
@@ -63,6 +72,7 @@ def get_email(service, message_id: str) -> EmailMessage:
     subject = _header(headers, "Subject")
     sender = _header(headers, "From")
     date = _normalize_date(_header(headers, "Date"))
+    received_at = _internal_date(payload.get("internalDate"))
     body = _extract_body(payload.get("payload", {}))
 
     return EmailMessage(
@@ -70,9 +80,33 @@ def get_email(service, message_id: str) -> EmailMessage:
         subject=subject,
         sender=sender,
         date=date,
+        received_at=received_at,
         snippet=payload.get("snippet", ""),
         body=body,
     )
+
+
+def _gmail_after_date(value: str) -> str:
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return value[:10].replace("-", "/")
+    return parsed.astimezone(timezone.utc).strftime("%Y/%m/%d")
+
+
+def _is_newer(received_at: str, newer_than: str) -> bool:
+    try:
+        received = datetime.fromisoformat(received_at)
+        cutoff = datetime.fromisoformat(newer_than)
+    except ValueError:
+        return True
+    return received > cutoff
+
+
+def _internal_date(value: str | None) -> str:
+    if not value:
+        return datetime.now(timezone.utc).isoformat()
+    return datetime.fromtimestamp(int(value) / 1000, tz=timezone.utc).isoformat()
 
 
 def _header(headers: list[dict], name: str) -> str:
