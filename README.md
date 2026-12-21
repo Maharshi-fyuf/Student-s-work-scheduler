@@ -1,6 +1,6 @@
 # Student Chief of Staff
 
-Student Chief of Staff is a local autonomous assistant that connects to Gmail with OAuth, checks for new unread email in the background, asks local Ollama to classify academic email, extracts tasks and deadlines, generates reminders, stores results in SQLite, and shows a Streamlit dashboard.
+Student Chief of Staff is a local autonomous assistant that connects to Gmail with OAuth, checks for new unread email while the dashboard is running, asks local Ollama to classify academic email, extracts tasks and deadlines, generates reminders, stores results in SQLite, and shows a Streamlit dashboard.
 
 ## Features
 
@@ -16,9 +16,9 @@ Student Chief of Staff is a local autonomous assistant that connects to Gmail wi
 - Automatic retention cleanup for old tasks, summaries, briefings, reminders, sync runs, and debug records
 - Incremental sync that fetches only unread email newer than the last successful sync
 - Daily briefing generated from weighted email categories
-- Hourly background sync service
+- Hourly sync inside the running Streamlit process
 - Reminder engine for high-priority tasks due within 7 days
-- Notification abstraction with desktop notifications
+- Windows desktop popups; notifications are logged on other platforms
 - Marks processed messages as read by default
 
 ## Setup
@@ -78,7 +78,9 @@ GMAIL_CREDENTIALS_PATH=credentials.json
 streamlit run app.py
 ```
 
-The first run opens a browser window for Google OAuth consent and creates `token.json`. After that, the app starts an hourly background sync while the Streamlit app is running. You can still use the dashboard button to run an immediate sync.
+Open the dashboard using the URL printed by Streamlit. The first sync that needs Gmail credentials opens a browser window for OAuth consent and saves `token.json`. Use the dashboard button if you do not want to wait for the next scheduled sync.
+
+The hourly timer starts inside the Streamlit process when the dashboard runs. It is not an independent background service and stops when the Streamlit process or computer stops. The default is to mark processed Gmail messages as read. The dashboard checkbox applies to a manual run; the hourly timer uses the default. To review the pipeline without signing in or changing an inbox, use the mocked test below instead.
 
 ## Architecture
 
